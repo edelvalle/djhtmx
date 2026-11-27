@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **A request can only run the event handlers that a component declares**: djhtmx took the handler name from the URL and called whatever attribute had that name.  A signed-in user could call `__init__`, `__setattr__` or any other method of their components, and so rebuild a component with another class, other database objects or other field values, and keep that state for later requests.  A name that starts with `_` is now always refused, and any other name must be an event handler of the component.  A refused call runs nothing, is logged, and gets 404 over HTTP; the WebSocket consumer ignores it.  The `{% on %}` tag now refuses a handler name that starts with `_`.
+
 ## [1.7.3] - 2026-11-20
 
 ### Fixed
