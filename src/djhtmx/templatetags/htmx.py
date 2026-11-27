@@ -195,6 +195,13 @@ def on(
 
     component: HtmxComponent = context["this"]
 
+    # djhtmx never runs a name that starts with `_`, so a template must not build a URL for one.
+    if _event_handler.startswith("_"):
+        raise TemplateSyntaxError(
+            f"{type(component).__name__}.{_event_handler} starts with '_' and is never an event "
+            "handler"
+        )
+
     if settings.DEBUG:
         assert _event_handler in component._event_handler_params, (
             f"{type(component).__name__}.{_event_handler} event handler not found"
