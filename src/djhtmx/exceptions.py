@@ -2,6 +2,23 @@ class ComponentNotFound(LookupError):
     pass
 
 
+class UnknownEventHandler(LookupError):
+    """A request named an event handler that the component does not declare.
+
+    The name comes from the URL of the request, so djhtmx never trusts it.  A name that starts with
+    `_` is always refused, and any other name must be an event handler of the component.  Nothing
+    is called before the name passes both checks.
+
+    The HTTP endpoint answers 404 and the WebSocket consumer ignores the message.
+
+    """
+
+    def __init__(self, component_name: str, event_handler: str):
+        super().__init__(f"{component_name} has no event handler {event_handler!r}")
+        self.component_name = component_name
+        self.event_handler = event_handler
+
+
 class LoginRequired(Exception):
     """A component that requires a logged-in user was built without one.
 

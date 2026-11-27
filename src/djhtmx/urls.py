@@ -17,6 +17,7 @@ from django.views.decorators.csrf import csrf_exempt
 from .command_response import CommandBatch, to_http_response
 from .component import REGISTRY
 from .consumer import Consumer
+from .exceptions import UnknownEventHandler
 from .introspection import parse_request_data
 from .repo import Repository
 from .tracing import htmx_headers_as_tags, sentry_tags, tracing_span
@@ -34,18 +35,21 @@ def endpoint(request: HttpRequest, component_name: str, component_id: str, event
     with sentry_tags(**tags), tracing_span(f"{component_name}.{event_handler}", **tags):
         repo = Repository.from_request(request)
         with Repository.activate(repo):
-            batch = CommandBatch.from_processed(
-                repo.dispatch_event(
-                    component_id,
-                    event_handler,
-                    parse_request_data(request.POST | request.FILES)  # type: ignore
-                    | (
-                        {"prompt": prompt}
-                        if (prompt := request.META.get("HTTP_HX_PROMPT", None)) is not None
-                        else {}
-                    ),
+            try:
+                batch = CommandBatch.from_processed(
+                    repo.dispatch_event(
+                        component_id,
+                        event_handler,
+                        parse_request_data(request.POST | request.FILES)  # type: ignore
+                        | (
+                            {"prompt": prompt}
+                            if (prompt := request.META.get("HTTP_HX_PROMPT", None)) is not None
+                            else {}
+                        ),
+                    )
                 )
-            )
+            except UnknownEventHandler:
+                return HttpResponse("Unknown event handler", status=HTTPStatus.NOT_FOUND)
         return to_http_response(batch)
 
 

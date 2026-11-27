@@ -17,6 +17,7 @@ from .commands import (
     ScrollIntoView,
     SendHtml,
 )
+from .exceptions import UnknownEventHandler
 from .introspection import parse_request_data
 from .repo import Repository
 from .utils import get_params
@@ -52,25 +53,29 @@ class Consumer(AsyncJsonWebsocketConsumer):
             params = get_params(url)
             self.repo.params.clear()
             self.repo.params.update(params)  # type: ignore
-            async for command in self.repo.adispatch_event(
-                component_id, event_handler, parse_request_data(event_data)
-            ):
-                match command:
-                    case SendHtml(html):
-                        await self.send(html)
-                    case (
-                        Destroy()
-                        | Redirect()
-                        | Focus()
-                        | ScrollIntoView()
-                        | DispatchDOMEvent()
-                        | PushURL()
-                        | Open()
-                        | ReplaceURL()
-                    ):
-                        await self.send_json(command)
-                    case unreachable:
-                        assert_never(unreachable)
+            try:
+                async for command in self.repo.adispatch_event(
+                    component_id, event_handler, parse_request_data(event_data)
+                ):
+                    match command:
+                        case SendHtml(html):
+                            await self.send(html)
+                        case (
+                            Destroy()
+                            | Redirect()
+                            | Focus()
+                            | ScrollIntoView()
+                            | DispatchDOMEvent()
+                            | PushURL()
+                            | Open()
+                            | ReplaceURL()
+                        ):
+                            await self.send_json(command)
+                        case unreachable:
+                            assert_never(unreachable)
+            except UnknownEventHandler:
+                # Refused and logged by the command processor; nothing ran.
+                return
 
     async def send_commands(self, commands: list[Command]):
         for command in commands:

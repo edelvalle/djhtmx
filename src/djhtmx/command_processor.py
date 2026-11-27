@@ -18,7 +18,7 @@ from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, assert_never
+from typing import TYPE_CHECKING, Any, assert_never
 
 from djhtmx.global_events import HtmxUnhandledError
 from djhtmx.tracing import tracing_span
@@ -50,7 +50,7 @@ from .component import (
     LISTENERS,
     HtmxComponent,
 )
-from .exceptions import LoginRequired
+from .exceptions import LoginRequired, UnknownEventHandler
 from .introspection import filter_parameters
 from .settings import LOGIN_URL
 
@@ -110,9 +110,9 @@ class CommandProcessor:
                     case Destroy() as command:
                         yield command
                     case HtmxComponent() as component:
-                        handler = getattr(component, event_handler)
-                        handler_kwargs = filter_parameters(handler, event_data)
-                        emitted_commands = _drain_commands_safely(handler, **handler_kwargs)
+                        method = _get_event_handler(component, event_handler, repo.user)
+                        handler_kwargs = filter_parameters(method, event_data)
+                        emitted_commands = _drain_commands_safely(method, **handler_kwargs)
                         yield from self._process_emitted_commands(
                             component,
                             emitted_commands,
@@ -393,6 +393,30 @@ class CommandRecorder:
     def since(self, start: int) -> list[RecordedCommand]:
         """The commands recorded after `start`."""
         return self.commands[start:]
+
+
+def _get_event_handler(
+    component: HtmxComponent, event_handler: str, user: object
+) -> Callable[..., Any]:
+    """Return the event handler `event_handler` of `component`, which a request asked to run.
+
+    The name comes from the URL of the request, so it is not trusted.  A name that starts with `_`
+    is never run, whatever the component declares: `__init__`, `__setattr__` or `_handle_event`
+    would let a request rebuild the component or change any of its fields.  Any other name must be
+    an event handler of the component.  Otherwise log the attempt, run nothing, and raise
+    `UnknownEventHandler`.
+
+    """
+    if event_handler.startswith("_") or event_handler not in type(component)._event_handler_params:
+        logger.warning(
+            "Refused event handler %r of %s for user %s",
+            event_handler,
+            component.hx_name,
+            getattr(user, "pk", None),
+        )
+        raise UnknownEventHandler(component.hx_name, event_handler)
+    else:
+        return getattr(component, event_handler)
 
 
 def _drain_commands_safely[**P](
