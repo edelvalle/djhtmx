@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import pkgutil
 import signal
 import threading
 import time
@@ -25,7 +26,6 @@ import redis
 import redis.asyncio as async_redis
 from pydantic import BaseModel, Field, ValidationError
 from redis.exceptions import WatchError
-from xotl.tools.objects import import_object
 
 from . import json, settings
 from .component import HtmxComponent
@@ -314,7 +314,7 @@ class EventEnvelope[P: BaseModel](BaseModel):
     def envelope_validate_json(cls, data) -> EventEnvelope | None:
         extracted = cls.model_validate_json(data)
         try:
-            payload_type: BaseModel = import_object(extracted.payload_fqn)
+            payload_type: BaseModel = pkgutil.resolve_name(extracted.payload_fqn)
             extracted.payload = payload_type.model_validate(extracted.payload_data)  # type: ignore
         except (ImportError, AttributeError, ValidationError):
             # The payload class was removed or renamed, or its schema changed

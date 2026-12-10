@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **SSE payload types**: djhtmx finds an SSE event's payload class with `pkgutil.resolve_name` instead of `xotl.tools`' deprecated `import_object`.
+
 ## [1.7.4] - 2026-11-27
 
 ### Security
