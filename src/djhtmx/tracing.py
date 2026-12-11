@@ -17,7 +17,7 @@ def sentry_tags(**tags: str):
         yield
         return
 
-    with sentry_sdk.push_scope() as scope:
+    with sentry_sdk.new_scope() as scope:
         for tag, value in tags.items():
             scope.set_tag(tag, value)
         yield scope
@@ -26,12 +26,22 @@ def sentry_tags(**tags: str):
 if settings.ENABLE_SENTRY_TRACING and sentry_sdk is not None:
     sentry_start_span = sentry_sdk.start_span
 
-    @contextlib.contextmanager
-    def _sentry_span(name: str, **tags: str):
-        with sentry_start_span(op="djhtmx", name=name) as span:
-            for tag, value in tags.items():
-                span.set_tag(tag, value)
-            yield span
+    # sentry-sdk 3 dropped `op` and `Span.set_tag`; the op and tags become span attributes.
+    if int(sentry_sdk.VERSION.split(".")[0]) >= 3:
+
+        @contextlib.contextmanager
+        def _sentry_span(name: str, **tags: str):
+            with sentry_start_span(name=name, attributes={"sentry.op": "djhtmx", **tags}) as span:
+                yield span
+
+    else:
+
+        @contextlib.contextmanager
+        def _sentry_span(name: str, **tags: str):
+            with sentry_start_span(op="djhtmx", name=name) as span:
+                for tag, value in tags.items():
+                    span.set_tag(tag, value)
+                yield span
 
 else:
 
@@ -70,7 +80,8 @@ def tracing_span(name: str, **tags: str):
 # Logfire's metric instruments (when logfire is installed and Logfire tracing
 # is on).  Helpers are no-ops if neither backend is enabled.  Sentry's old DDM
 # metrics (`sentry_sdk.metrics.incr`) were removed in 2.41; we require >=2.62
-# and use the replacement `count` / `distribution` Trace Metrics API.
+# and use the replacement `count` / `distribution` Trace Metrics API, which
+# sentry-sdk 3 keeps unchanged.
 
 
 def metric_incr(name: str, value: int = 1) -> None:

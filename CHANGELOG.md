@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The optional `sentry` extra now accepts `sentry-sdk` 3 (`>=2.62,<4`).  djhtmx's Sentry spans and tags work with both `sentry-sdk` 2 and 3.
+
 ## [1.7.5] - 2026-12-10
 
 ### Changed
