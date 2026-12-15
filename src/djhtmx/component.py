@@ -34,7 +34,7 @@ from django.utils.safestring import SafeString, mark_safe
 from pydantic import BaseModel, ConfigDict, Field, model_validator, validate_call
 from pydantic.fields import ModelPrivateAttr
 
-from . import json, settings
+from . import settings
 from .exceptions import ComponentNotFound, LoginRequired
 from .introspection import (
     ModelConfig,
@@ -46,6 +46,7 @@ from .introspection import (
 from .query import Query, QueryPatcher, get_querystring
 from .tracing import tracing_span
 from .utils import generate_id, get_fqn
+from .utils.json import _dump_json
 
 try:
     frozendict({})  # type: ignore
@@ -517,7 +518,7 @@ class Triggers:
             ("HX-Trigger-After-Swap", self._after_swap),
             ("HX-Trigger-After-Settle", self._after_settle),
         ]
-        return {header: json.dumps(value) for header, value in headers if value}
+        return {header: _dump_json(value) for header, value in headers if value}
 
 
 def annotated_handler[F](**annotations) -> Callable[[F], F]:

@@ -22,17 +22,19 @@ from typing import (
     get_type_hints,
 )
 
+import pydantic_core
 import redis
 import redis.asyncio as async_redis
 from pydantic import BaseModel, Field, ValidationError
 from redis.exceptions import WatchError
 
-from . import json, settings
+from . import settings
 from .component import HtmxComponent
 from .introspection import _extract_event_types, _resolve_typevars, _substitute_typevars
 from .sse_executor import submit_sse_render
 from .tracing import tracing_span
 from .utils import compact_hash, get_fqn
+from .utils.json import _dump_json
 
 
 class SSESubscription(NamedTuple):
@@ -188,7 +190,7 @@ def register_component(
             index_key(subscription.event_type, subscription.topic) for subscription in subscriptions
         }
         metadata_json = (
-            json.dumps({
+            _dump_json({
                 "session_id": session_id,
                 "component_id": component.id,
                 "component_name": component.hx_name,
@@ -368,7 +370,7 @@ def emit_sse_event(
     for id_, topic in consumer_topics:
         raw_metadata = sync_get(sync_redis_connection, consumer_key(id_))
         if raw_metadata:
-            metadata = json.loads(raw_metadata)
+            metadata = pydantic_core.from_json(raw_metadata)
             session_id = metadata["session_id"]
             envelope = EventEnvelope(
                 consumer_id=id_,
@@ -494,7 +496,7 @@ async def load_consumer_metadata(
     conn = conn or get_async_conn()
     raw_metadata = await async_get(conn, consumer_key(id_))
     if raw_metadata:
-        return json.loads(raw_metadata)
+        return pydantic_core.from_json(raw_metadata)
     else:
         return None
 

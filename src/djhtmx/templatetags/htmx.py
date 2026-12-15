@@ -12,9 +12,10 @@ from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
-from .. import json, settings
+from .. import settings
 from ..component import HtmxComponent
 from ..repo import Repository
+from ..utils.json import _dump_json
 
 register = template.Library()
 signer = Signer()
@@ -125,7 +126,7 @@ def hx_tag(context: Context):
     attrs = {
         "id": component.id,
         "hx-swap-oob": "true" if oob else None,
-        "hx-headers": json.dumps({"HX-Session": repo.session_signed_id}),
+        "hx-headers": _dump_json({"HX-Session": repo.session_signed_id}),
     }
     from djhtmx.sse import consumer_id
 
@@ -216,7 +217,7 @@ def on(
         "hx-swap": "none",
         "hx-post": event_url(component, _event_handler),
         "hx-trigger": _trigger,
-        "hx-vals": json.dumps(kwargs) if kwargs else None,
+        "hx-vals": _dump_json(kwargs) if kwargs else None,
         "hx-include": hx_include,
     }
     return format_html_attrs(attrs)
@@ -251,7 +252,7 @@ _json_script_escapes = {
 
 @register.filter(name="safe_json")
 def safe_json(obj):
-    return mark_safe(json.dumps(obj).translate(_json_script_escapes))
+    return mark_safe(_dump_json(obj).translate(_json_script_escapes))
 
 
 @register.tag(name="class")

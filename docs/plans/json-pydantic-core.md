@@ -103,10 +103,7 @@ Under `[Unreleased]` (released as 1.8.0):
 ```markdown
 ### Security
 
-- **djhtmx no longer depends on `orjson`**: djhtmx reads and writes JSON with `pydantic_core`, so the unfixed `orjson` vulnerabilities [CVE-2026-111182](https://osv.dev/vulnerability/CVE-2026-111182), [CVE-2026-111189](https://osv.dev/vulnerability/CVE-2026-111189) and [CVE-2026-120506](https://osv.dev/vulnerability/CVE-2026-120506) no longer reach it.
-
-### Removed
-
+- **djhtmx no longer depends on `orjson`**: djhtmx reads and writes JSON with `pydantic_core`.
 - **The `djhtmx.json` module**: `loads`, `dumps`, `default`, `encode`, `decode` and `HtmxEncoder` are gone.  Use `pydantic_core.from_json` and `pydantic_core.to_json` instead.
 
 ### Changed

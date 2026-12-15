@@ -7,6 +7,7 @@ from typing import Any, Literal, assert_never, get_args, overload
 from urllib.parse import urlparse
 from warnings import deprecated
 
+import pydantic_core
 from asgiref.sync import async_to_sync
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
@@ -16,7 +17,6 @@ from pygments import highlight
 from pygments.formatters import TerminalTrueColorFormatter
 from pygments.lexers import HtmlLexer
 
-from . import json
 from .command_processor import CommandProcessor, CommandRecorder, RecordedCommand
 from .commands import (
     Command,
@@ -85,7 +85,7 @@ class Htmx:
         self.dom = html.fromstring(response.content)
         session_id = reduce(
             lambda session, element: (
-                session or json.loads(element.attrib["hx-headers"]).get("HX-Session")
+                session or pydantic_core.from_json(element.attrib["hx-headers"]).get("HX-Session")
             ),
             self.dom.cssselect("[hx-headers]"),
             None,
@@ -726,7 +726,7 @@ def _get_hx_vals(trigger: html.HtmlElement) -> dict[str, Any]:
             assert not raw.startswith(("js:", "javascript:")), (
                 f"Htmx can't evaluate the JavaScript of hx-vals: {raw!r}"
             )
-            vals = json.loads(raw if raw.startswith("{") else f"{{{raw}}}") | vals
+            vals = pydantic_core.from_json(raw if raw.startswith("{") else f"{{{raw}}}") | vals
     return vals
 
 

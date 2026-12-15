@@ -4,10 +4,10 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from unittest.mock import patch
 
+import pydantic_core
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from djhtmx import json
 from djhtmx.testing import Htmx
 
 from .htmx import Board, Caption, Draft
@@ -48,7 +48,7 @@ class TestOverlappingRequests(TestCase):
         """Rename the draft in a request that reads its session before the block, writes after."""
         [form] = self.htmx.select(f"#{self.draft.id}")
         [name_input] = self.htmx.select(f"#{self.draft.id} input[name=name]")
-        headers = json.loads(form.attrib["hx-headers"])
+        headers = pydantic_core.from_json(form.attrib["hx-headers"])
         pauses = threading.Barrier(2, timeout=5)
         with (
             patch(f"{Draft.__module__}.renaming_pauses", pauses),
