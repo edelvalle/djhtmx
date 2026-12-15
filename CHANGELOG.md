@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **djhtmx no longer depends on `orjson`**: djhtmx reads and writes JSON with `pydantic_core`.
+- **The `djhtmx.json` module**: `loads`, `dumps`, `default`, `encode`, `decode` and `HtmxEncoder` are gone.  Use `pydantic_core.from_json` and `pydantic_core.to_json` instead.
+
+### Changed
+
+- **JSON written by `hx-vals`, `safe_json` and `HX-Trigger` headers**: a timezone-aware `datetime` renders with `Z` instead of `+00:00`, and a `timedelta` as `PT1M30S` instead of `P0DT00H01M30S`.
+
 ## [1.7.6] - 2026-12-11
 
 ### Changed

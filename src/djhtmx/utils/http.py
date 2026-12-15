@@ -1,13 +1,12 @@
 from urllib.parse import urlparse
 
+import pydantic_core
 from django.http.request import HttpRequest, QueryDict
-
-from djhtmx import json
 
 
 def get_params(obj: HttpRequest | QueryDict | str | None) -> QueryDict:
     if isinstance(obj, HttpRequest):
-        is_htmx_request = json.loads(obj.META.get("HTTP_HX_REQUEST", "false"))
+        is_htmx_request = pydantic_core.from_json(obj.META.get("HTTP_HX_REQUEST", "false"))
         if is_htmx_request and (current_url := obj.META.get("HTTP_HX_CURRENT_URL")):
             return QueryDict(urlparse(current_url).query, mutable=True)
         qd = QueryDict(None, mutable=True)

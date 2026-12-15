@@ -31,7 +31,6 @@ from django.http.response import HttpResponse
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 
-from . import json
 from .commands import (
     Destroy,
     DispatchDOMEvent,
@@ -46,6 +45,7 @@ from .commands import (
 )
 from .component import Triggers
 from .utils import compact_hash
+from .utils.json import _dump_json
 
 logger = logging.getLogger(__name__)
 
@@ -190,7 +190,7 @@ def _render_sink_command(session_id: str, command: BrowserSinkCommand) -> str:
     """
     session_hash = compact_hash(session_id)
     sink_id = f"djhtmx-sse-commands-{session_hash}"
-    payload_json = json.dumps(dataclasses.asdict(command))
+    payload_json = _dump_json(dataclasses.asdict(command))
     payload = base64.urlsafe_b64encode(payload_json.encode()).decode().rstrip("=")
     return str(
         format_html(

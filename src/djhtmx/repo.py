@@ -11,6 +11,7 @@ from dataclasses import field as Field
 from itertools import accumulate
 from typing import TYPE_CHECKING, Any, Literal, assert_never, cast
 
+import pydantic_core
 from django.core.signing import Signer
 from django.db import models
 from django.db.models import Prefetch, prefetch_related_objects
@@ -23,7 +24,6 @@ from uuid6 import uuid7
 
 from djhtmx.tracing import metric_incr, tracing_span
 
-from . import json
 from .commands import (
     Destroy,
     Execute,
@@ -46,6 +46,7 @@ from .settings import (
     conn,
 )
 from .utils import compact_hash, db, get_fqn, get_model_full_label, get_params
+from .utils.json import _dump_json
 
 if TYPE_CHECKING:
     from .sse import SSESubscription
@@ -158,7 +159,8 @@ class Repository:
     @staticmethod
     def load_states_by_id(states: list[str]) -> dict[str, dict[str, Any]]:
         return {
-            state["id"]: state for state in [json.loads(signer.unsign(state)) for state in states]
+            state["id"]: state
+            for state in [pydantic_core.from_json(signer.unsign(state)) for state in states]
         }
 
     @staticmethod
@@ -554,7 +556,7 @@ class Session:
     def get_state(self, component_id: str) -> dict[str, Any] | None:
         self._ensure_read()
         if state := self.states.get(component_id):
-            return json.loads(state)
+            return pydantic_core.from_json(state)
         else:
             return None
 
@@ -567,7 +569,7 @@ class Session:
 
     def get_all_states(self) -> Iterable[dict[str, Any]]:
         self._ensure_read()
-        return [json.loads(state) for state in self.states.values()]
+        return [pydantic_core.from_json(state) for state in self.states.values()]
 
     def _ensure_read(self):
         if not self.read:
@@ -575,12 +577,12 @@ class Session:
                 component_id = component_id.decode()
                 if component_id == "__subs__":
                     # dict[component_id -> list[signals]]
-                    for component_id, signals in json.loads(state).items():
+                    for component_id, signals in pydantic_core.from_json(state).items():
                         self.subscriptions[component_id] = set(signals)
                         self.known_subscriptions[component_id] = set(signals)
                 elif component_id == "__children__":
                     # dict[parent_id -> list[child_ids]]
-                    for parent_id, child_ids in json.loads(state).items():
+                    for parent_id, child_ids in pydantic_core.from_json(state).items():
                         self.children[parent_id] = set(child_ids)
                         self.known_children[parent_id] = set(child_ids)
                 else:
@@ -637,8 +639,8 @@ class Session:
                     for component_id in changed
                 },
             )
-        pipe.hset(key, "__subs__", json.dumps(self._merge_subscriptions(stored_subscriptions)))
-        pipe.hset(key, "__children__", json.dumps(self._merge_children(stored_children)))
+        pipe.hset(key, "__subs__", _dump_json(self._merge_subscriptions(stored_subscriptions)))
+        pipe.hset(key, "__children__", _dump_json(self._merge_children(stored_children)))
         pipe.expire(key, ttl)
 
     def _merge_state(self, component_id: str, stored: bytes | None) -> str:
@@ -647,9 +649,9 @@ class Session:
         if stored is None or known is None:
             return state
         else:
-            before = json.loads(known)
-            after = json.loads(state)
-            merged = json.loads(stored)
+            before = pydantic_core.from_json(known)
+            after = pydantic_core.from_json(state)
+            merged = pydantic_core.from_json(stored)
             for name in before.keys() - after.keys():
                 merged.pop(name, None)
             merged |= {
@@ -657,12 +659,12 @@ class Session:
                 for name, value in after.items()
                 if name not in before or before[name] != value
             }
-            return json.dumps(merged)
+            return _dump_json(merged)
 
     def _merge_subscriptions(self, stored: bytes | None) -> dict[str, set[str]]:
         merged = {
             component_id: set(signals)
-            for component_id, signals in (json.loads(stored) if stored else {}).items()
+            for component_id, signals in (pydantic_core.from_json(stored) if stored else {}).items()
         }
         for component_id in self.subscriptions.keys() | self.known_subscriptions.keys():
             signals = self.subscriptions.get(component_id)
@@ -678,7 +680,7 @@ class Session:
     def _merge_children(self, stored: bytes | None) -> dict[str, set[str]]:
         merged = {
             parent_id: set(child_ids)
-            for parent_id, child_ids in (json.loads(stored) if stored else {}).items()
+            for parent_id, child_ids in (pydantic_core.from_json(stored) if stored else {}).items()
         }
         for parent_id in self.children.keys() | self.known_children.keys():
             child_ids = self.children.get(parent_id, set())

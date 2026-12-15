@@ -1,10 +1,10 @@
 import logging
 from typing import Any, Literal, assert_never
 
+import pydantic_core
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from pydantic import BaseModel, TypeAdapter
 
-from . import json
 from .commands import (
     Command,
     Destroy,
@@ -21,6 +21,7 @@ from .exceptions import UnknownEventHandler
 from .introspection import parse_request_data
 from .repo import Repository
 from .utils import get_params
+from .utils.json import _dump_json
 
 __all__ = ("ComponentsAdded", "ComponentsRemoved", "Consumer")
 
@@ -83,11 +84,11 @@ class Consumer(AsyncJsonWebsocketConsumer):
 
     @classmethod
     async def decode_json(cls, text_data) -> dict[str, Any]:
-        return json.loads(text_data)
+        return pydantic_core.from_json(text_data)
 
     @classmethod
     async def encode_json(cls, content) -> str:
-        return json.dumps(content)
+        return _dump_json(content)
 
 
 logger = logging.getLogger(__name__)
