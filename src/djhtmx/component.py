@@ -176,7 +176,10 @@ class HtmxComponent(BaseModel):
     _event_handler_params: ClassVar[dict[str, frozenset[str]]] = _PerClass(  # type: ignore
         lambda cls: {
             name: get_function_parameters(event_handler)
-            for name, event_handler in cls.__own_event_handlers(get_parent_ones=True)
+            # `_PerClass` types the class as `type`, but it is always a subclass of this class.
+            for name, event_handler in cls.__own_event_handlers(  # ty: ignore[missing-attribute]
+                get_parent_ones=True
+            )
         }
     )
 
@@ -373,12 +376,12 @@ class HtmxComponent(BaseModel):
     # State
     id: Annotated[str, Field(default_factory=generate_id)]
 
-    user: Annotated[Any | None, Field(exclude=True)]  # type: ignore
+    user: Annotated[Any | None, Field(exclude=True)]
     session_id: Annotated[str | None, Field(default=None, exclude=True)] = None
     if TYPE_CHECKING:
         from django.contrib.auth.models import AbstractBaseUser
 
-        user: Annotated[AbstractBaseUser | None, Field(exclude=True)]  # type: ignore
+        user: Annotated[AbstractBaseUser | None, Field(exclude=True)]
 
     hx_name: str
     lazy: bool = False
@@ -621,7 +624,7 @@ def _validate_call_lazily(function: types.FunctionType) -> Callable[..., Any]:
                     validated = _validate_handler_call(function)
         return validated(*args, **kwargs)
 
-    wrapper.raw_function = function  # type: ignore[attr-defined]
+    wrapper.raw_function = function  # ty: ignore[missing-attribute]
     return wrapper
 
 

@@ -1,14 +1,18 @@
 import contextlib
 from collections.abc import Mapping
+from typing import TYPE_CHECKING
 
 from djhtmx import settings
+
+if TYPE_CHECKING:
+    from opentelemetry.metrics import Counter, Histogram
 
 # pragma: no cover
 
 try:
     import sentry_sdk
 except ImportError:
-    sentry_sdk = None  # type: ignore
+    sentry_sdk = None
 
 
 @contextlib.contextmanager
@@ -53,7 +57,7 @@ else:
 try:
     import logfire
 except ImportError:
-    logfire = None  # type: ignore
+    logfire = None
 
 
 if settings.ENABLE_LOGFIRE_TRACING and logfire is not None:
@@ -93,7 +97,7 @@ def metric_incr(name: str, value: int = 1) -> None:
         if instrument is None:
             instrument = _logfire_metric_counter(name)
             _logfire_counters[name] = instrument
-        instrument.add(value)  # type: ignore[attr-defined]
+        instrument.add(value)
 
 
 def metric_distribution(name: str, value: float) -> None:
@@ -105,7 +109,7 @@ def metric_distribution(name: str, value: float) -> None:
         if instrument is None:
             instrument = _logfire_metric_histogram(name)
             _logfire_histograms[name] = instrument
-        instrument.record(value)  # type: ignore[attr-defined]
+        instrument.record(value)
 
 
 def htmx_headers_as_tags(headers: Mapping[str, object]) -> dict[str, str]:
@@ -134,8 +138,8 @@ else:
 
 # Caches: Logfire's metric_* factories return instrument objects that must be
 # reused; recreating them on every call would double-register metrics.
-_logfire_counters: dict[str, object] = {}
-_logfire_histograms: dict[str, object] = {}
+_logfire_counters: dict[str, "Counter"] = {}
+_logfire_histograms: dict[str, "Histogram"] = {}
 
 
 def _get_header_value(headers: Mapping[str, object], header: str) -> str | None:

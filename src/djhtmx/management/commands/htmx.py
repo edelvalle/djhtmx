@@ -21,7 +21,7 @@ def htmx():
     pass
 
 
-@htmx.command("check-missing")  # type: ignore
+@htmx.command("check-missing")
 @click.argument("fname", type=click.File())
 def check_missing(fname):
     r"""Check if there are any missing HTMX components.
@@ -46,7 +46,7 @@ def check_missing(fname):
         sys.exit(1)
 
 
-@htmx.command("check-unused")  # type: ignore
+@htmx.command("check-unused")
 @click.argument("fname", type=click.File())
 def check_unused(fname):
     r"""Check if there are any unused HTMX components.
@@ -71,7 +71,7 @@ def check_unused(fname):
         sys.exit(1)
 
 
-@htmx.command("check-unused-non-public")  # type: ignore
+@htmx.command("check-unused-non-public")
 def check_unused_non_public():
     """Check if there are any unused non-public HTMX components.
 
@@ -98,7 +98,7 @@ def check_unused_non_public():
         sys.exit(1)
 
 
-@htmx.command("check-shadowing")  # type: ignore
+@htmx.command("check-shadowing")
 def check_shadowing():
     "Checks if there are components that might shadow one another."
     clashes = defaultdict(list)

@@ -14,7 +14,7 @@ def get_params(obj: HttpRequest | QueryDict | str | None) -> QueryDict:
         return qd
     elif isinstance(obj, QueryDict):
         qd = QueryDict(None, mutable=True)
-        qd.update(obj)  # type: ignore
+        qd.update(obj)
         return qd
     elif isinstance(obj, str):
         return QueryDict(

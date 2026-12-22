@@ -33,7 +33,6 @@ jobs:
   type-check:
     runs-on: ubuntu-latest
     name: "Type Check"
-    continue-on-error: true  # Advisory until zuban is green on the async refactor
 
     steps:
     - name: Checkout code

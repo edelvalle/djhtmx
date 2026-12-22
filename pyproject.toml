@@ -67,11 +67,9 @@ test = [
    "coverage[toml]>=7.6.9",
 ]
 typing = [
-  # zuban reads mypy-format config and runs its pyright-style "default" mode.
-  "zuban==0.9.3",
-  # Keep django-types (plugin-free, pyright-style) so it shadows zuban's bundled
-  # django-stubs, which assume the settings-aware mypy_django_plugin that zuban
-  # does not fully implement.  0.24.0 also types CheckConstraint(condition=).
+  "ty>=1.5.0,<1.6",
+  # django-types gives the Django stubs to ty.  It needs no mypy plugin: ty does not run one.
+  # 0.24.0 also types CheckConstraint(condition=).
   "django-types==0.24.0",
   "types-lxml>=2024.11.8",
 
@@ -205,29 +203,18 @@ allowed-confusables = [
 [tool.ruff.format]
 preview = true
 
-[tool.mypy]
-# This is zuban's configuration: zuban reads the standard mypy configuration.
-# The Makefile runs `zuban check --mode mypy` (see ZUBAN_MODE) on top of it,
-# replacing the former basedpyright setup.
-mypy_path = "src"
-files = ["src/djhtmx"]
-disallow_untyped_decorators = false
-warn_unused_ignores = true
+[tool.ty.src]
+include = ["src/djhtmx"]
 exclude = [
-  '/migrations/',
-  '/static/',
-  '/__pycache__/',
+  "**/migrations/",
+  "**/static/",
+  "**/__pycache__/",
 ]
-disable_error_code = [
-  # Prefer inference over forced annotations.  `var-annotated` fires when the
-  # checker wants an explicit annotation for a binding it could infer from later
-  # use (e.g. `xs = []` populated below); we let it infer instead.
-  "var-annotated",
-  # Informational note, not an error: the checker reminds that untyped function
-  # bodies are skipped.  We intentionally don't enable check_untyped_defs, so the
-  # reminder is just noise.
-  "annotation-unchecked",
-]
+
+[tool.ty.rules]
+# An ignore comment that ty does not need is an error, so that no old ignore hides a new error.
+unused-ignore-comment = "error"
+unused-type-ignore-comment = "error"
 
 
 [tool.djlint]

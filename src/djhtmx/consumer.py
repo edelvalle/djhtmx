@@ -46,17 +46,17 @@ class Consumer(AsyncJsonWebsocketConsumer):
         await self.accept()
         self.repo = Repository.from_websocket(self.scope["user"])
 
-    async def receive_json(self, event_data: dict[str, Any]):
-        if headers := event_data.pop("HEADERS", None):
+    async def receive_json(self, content: dict[str, Any], **kwargs):
+        if headers := content.pop("HEADERS", None):
             url = headers["HX-Current-URL"]
             component_id = headers["HX-Component-Id"]
             event_handler = headers["HX-Component-Handler"]
             params = get_params(url)
             self.repo.params.clear()
-            self.repo.params.update(params)  # type: ignore
+            self.repo.params.update(params)
             try:
                 async for command in self.repo.adispatch_event(
-                    component_id, event_handler, parse_request_data(event_data)
+                    component_id, event_handler, parse_request_data(content)
                 ):
                     match command:
                         case SendHtml(html):

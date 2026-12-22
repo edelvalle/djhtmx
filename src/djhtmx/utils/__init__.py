@@ -12,7 +12,7 @@ from .transaction import run_on_commit
 
 if TYPE_CHECKING:
 
-    def db[**P, T](f: Callable[P, T]) -> Callable[P, Awaitable[T]]: ...  # type: ignore
+    def db[**P, T](f: Callable[P, T]) -> Callable[P, Awaitable[T]]: ...
 
 
 __all__ = (

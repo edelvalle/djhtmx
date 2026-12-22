@@ -93,15 +93,22 @@ lint:
 .PHONY: lint
 
 
-ZUBAN_EXTRA_ARGS ?=
-# RAYON_NUM_THREADS=1: zuban 0.8.2's parallel name resolution is racy and can
-# produce nondeterministic results.
+TY_EXTRA_ARGS ?=
 
-ZUBAN_MODE ?= mypy
+# `make typecheck` shows only the errors.  `make typecheck TY_STRICT=1` also shows the warnings.
+# ty has no option to hide a level, so the target disables each rule that has the `warn` level by
+# default, as `ty explain rule` gives them.  It keeps the rules that `[tool.ty.rules]` sets: a
+# `--ignore` argument overrides the level in the configuration.
+TY_STRICT ?=
+ifeq ($(TY_STRICT),)
+TY_WARNING_RULES = $(shell $(RUN) ty explain rule | awk '/^# /{rule=$$2} /^Default level: warn/{print rule}')
+TY_CONFIGURED_RULES = $(shell sed -n '/^\[tool.ty.rules\]/,/^\[/p' pyproject.toml | awk -F' *= *' '/^[a-z-]+ *=/{print $$1}')
+TY_LEVEL_ARGS = $(foreach rule,$(filter-out $(TY_CONFIGURED_RULES),$(TY_WARNING_RULES)),--ignore $(rule))
+endif
 
 .PHONY: typecheck
 typecheck:
-	@RAYON_NUM_THREADS=1 $(RUN) zuban check --mode $(ZUBAN_MODE) $(ZUBAN_EXTRA_ARGS)
+	@$(RUN) ty check $(TY_LEVEL_ARGS) $(TY_EXTRA_ARGS)
 
 
 SERVER_CMD ?= granian --reload --reload-paths fision --reload-paths ../djhtmx --port 8000 --access-log --workers 1 --workers-kill-timeout 1s --interface asginl fision.asgi:application
