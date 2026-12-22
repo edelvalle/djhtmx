@@ -2,12 +2,16 @@ import threading
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from typing import Annotated
 from unittest.mock import patch
 
 import pydantic_core
-from django.test import Client, TestCase
+from django.contrib.auth.models import User
+from django.test import Client, SimpleTestCase, TestCase
 from django.urls import reverse
+from pydantic import Field
 
+from djhtmx.component import REGISTRY, HtmxComponent, requires_logged_user
 from djhtmx.testing import Htmx
 
 from .htmx import Board, Caption, Draft
@@ -83,3 +87,51 @@ class TestOutOfBandSwaps(TestCase):
 
         [note] = self.htmx.select('[hx-name="Note"]')
         self.assertEqual(note.getnext().attrib["id"], "anchor")
+
+
+class TestUserOverride(SimpleTestCase):
+    """A `user` field may narrow the user type it inherits, but never make a required user optional.
+
+    It is the rule type checkers apply to the read-only `user`, and it holds wherever the
+    requirement comes from: the type argument of the class itself, or any base above it.
+
+    """
+
+    def test_a_field_cannot_make_the_type_argument_optional(self):
+        with self.assertRaises(TypeError):
+
+            class OptionalOverArgument(HtmxComponent[User]):
+                user: Annotated[User | None, Field(exclude=True)]
+
+        self.assertNotIn("OptionalOverArgument", REGISTRY)
+
+    def test_a_field_cannot_make_an_inherited_argument_optional(self):
+        class LoggedBase(HtmxComponent[User], public=False):
+            pass
+
+        class LoggedMiddle(LoggedBase, public=False):
+            pass
+
+        with self.assertRaises(TypeError):
+
+            class OptionalOverInheritedArgument(LoggedMiddle):
+                user: Annotated[User | None, Field(exclude=True)]
+
+    def test_a_field_cannot_make_an_inherited_field_optional(self):
+        with self.assertWarns(DeprecationWarning):
+
+            class LoggedFieldBase(HtmxComponent, public=False):
+                user: Annotated[User, Field(exclude=True)]
+
+        with self.assertRaises(TypeError):
+
+            class OptionalOverInheritedField(LoggedFieldBase):
+                user: Annotated[User | None, Field(exclude=True)]
+
+    def test_a_field_may_require_what_the_argument_leaves_optional(self):
+        with self.assertWarns(DeprecationWarning):
+
+            class RequiredOverOptionalArgument(HtmxComponent[User | None], public=False):
+                user: Annotated[User, Field(exclude=True)]
+
+        self.assertTrue(requires_logged_user(RequiredOverOptionalArgument))

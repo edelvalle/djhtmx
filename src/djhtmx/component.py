@@ -218,6 +218,16 @@ class HtmxComponent[U: _DefaultUser = _DefaultUser](BaseModel):
         """
         FQN[cls] = f"{cls.__module__}.{cls.__name__}"
 
+        own_field_hints = _get_own_field_hints(cls)
+        if (own_user := own_field_hints.get("user")) is not None:
+            cls.__check_user_override(own_user)
+            warnings.warn(
+                f"Component {FQN[cls]} declares its own 'user' field; declare the user type as a "
+                "type argument instead: HtmxComponent[User] or HtmxComponent[User | None].",
+                DeprecationWarning,
+                stacklevel=_get_class_statement_stacklevel(),
+            )
+
         component_name = cls.__name__
 
         if public is None:
@@ -303,15 +313,6 @@ class HtmxComponent[U: _DefaultUser = _DefaultUser](BaseModel):
             case unexpected:
                 raise TypeError(f"Unexpected _template_name in {FQN[cls]}: {unexpected!r}")
 
-        own_field_hints = _get_own_field_hints(cls)
-        if "user" in own_field_hints:
-            warnings.warn(
-                f"Component {FQN[cls]} declares its own 'user' field; declare the user type as a "
-                "type argument instead: HtmxComponent[User] or HtmxComponent[User | None].",
-                DeprecationWarning,
-                stacklevel=_get_class_statement_stacklevel(),
-            )
-
         for name, annotation in own_field_hints.items():
             cls.__annotations__[name] = annotate_model(annotation)
 
@@ -326,6 +327,17 @@ class HtmxComponent[U: _DefaultUser = _DefaultUser](BaseModel):
             register_sse_listener(cls)
 
         return super().__init_subclass__()
+
+    @classmethod
+    def __check_user_override(cls, own_user: Any) -> None:
+        # The same rule type checkers apply to the read-only `user`: a subclass may narrow it to a
+        # required user, but never widen a required user back to an optional one.
+        base = next(base for base in cls.__mro__[1:] if issubclass(base, HtmxComponent))
+        if _requires_user(base.model_fields["user"].annotation) and not _requires_user(own_user):
+            raise TypeError(
+                f"Component {FQN[cls]} declares an optional 'user', but {get_fqn(base)} requires a "
+                "logged-in user; a component cannot drop the login requirement of its base."
+            )
 
     @classmethod
     def __own_event_handlers(cls, get_parent_ones=False):
@@ -602,7 +614,13 @@ def requires_logged_user(component: type[HtmxComponent]) -> bool:
     Field(exclude=True)]` in the base component, has the same effect.
 
     """
-    annotation = component.model_fields["user"].annotation
+    return _requires_user(component.model_fields["user"].annotation)
+
+
+def _requires_user(annotation: Any) -> bool:
+    """Whether a `user` annotated with `annotation` cannot be `None`."""
+    if get_origin(annotation) is Annotated:
+        annotation = get_args(annotation)[0]
     if isinstance(annotation, TypeVar):
         # A subclass that names no type argument keeps the type parameter, which pydantic validates
         # as its default, or else as its bound (a generic intermediate base has no default).

@@ -27,6 +27,6 @@ The type argument decides what happens then:
 
 Components that read no user at all, or that still make sense to a viewer whose session died, opt out by leaving out the type argument or by passing `User | None`.
 
-Declaring the field instead (`user: Annotated[User, Field(exclude=True)]`) is deprecated: it still works, but it warns when the class is created.
+Declaring the field instead (`user: Annotated[User, Field(exclude=True)]`) is deprecated: it still works, but it warns when the class is created.  A field that makes optional a user its base requires raises `TypeError`.
 
 Use `djhtmx.component.requires_logged_user(SomeComponent)` to assert in your own tests which components require a login and which deliberately don't.
