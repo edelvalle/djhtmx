@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`HtmxComponent` takes the type of its user as a type argument**: `class AuthedComponent(HtmxComponent[User], public=False)` gives `self.user` the type `User` in all its subclasses, and makes them require a logged-in user (`LoginRequired`).  It replaces the field `user: Annotated[User, Field(exclude=True)]` in each component; that field still works.  A component without a type argument keeps the type `AbstractBaseUser | None`.  `user` is never part of the state.
+
+### Changed
+
+- **`user` is read-only for type checkers**: so that an `HtmxComponent[User]` is accepted where an `HtmxComponent` is expected.  Code that assigns `component.user` gets a type error; at run time nothing changes.
+- **ty replaces zuban as the type checker** of the project (`make typecheck`).
+
 ## [1.8.0] - 2026-12-15
 
 ### Removed
