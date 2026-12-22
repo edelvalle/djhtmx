@@ -66,7 +66,7 @@ jobs:
         include:
           # The pydantic floor on Python 3.13; 3.14 requires pydantic>=2.13.
           - python-version: "3.13"
-            pydantic-version: "2.10"
+            pydantic-version: "2.11"
 
     services:
       redis:

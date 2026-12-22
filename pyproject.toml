@@ -39,7 +39,7 @@ classifiers = [
 
 dependencies = [
    "django>=5.2",
-   "pydantic>=2.10,<3; python_version < '3.14'",
+   "pydantic>=2.11,<3; python_version < '3.14'",
    "pydantic>=2.13,<3; python_version >= '3.14'",
    "xotl.tools>=3.1.1",
    "channels>=4.1.0",

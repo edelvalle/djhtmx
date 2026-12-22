@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import abc
 import inspect
 import itertools
 import logging
+import os
 import re
 import sys
 import threading
 import types
+import warnings
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
@@ -215,6 +218,16 @@ class HtmxComponent[U: _DefaultUser = _DefaultUser](BaseModel):
         """
         FQN[cls] = f"{cls.__module__}.{cls.__name__}"
 
+        own_field_hints = _get_own_field_hints(cls)
+        if (own_user := own_field_hints.get("user")) is not None:
+            cls.__check_user_override(own_user)
+            warnings.warn(
+                f"Component {FQN[cls]} declares its own 'user' field; declare the user type as a "
+                "type argument instead: HtmxComponent[User] or HtmxComponent[User | None].",
+                DeprecationWarning,
+                stacklevel=_get_class_statement_stacklevel(),
+            )
+
         component_name = cls.__name__
 
         if public is None:
@@ -300,7 +313,7 @@ class HtmxComponent[U: _DefaultUser = _DefaultUser](BaseModel):
             case unexpected:
                 raise TypeError(f"Unexpected _template_name in {FQN[cls]}: {unexpected!r}")
 
-        for name, annotation in _get_own_field_hints(cls).items():
+        for name, annotation in own_field_hints.items():
             cls.__annotations__[name] = annotate_model(annotation)
 
         cls.__check_consistent_event_handler(strict=settings.STRICT_EVENT_HANDLER_CONSISTENCY_CHECK)
@@ -314,6 +327,17 @@ class HtmxComponent[U: _DefaultUser = _DefaultUser](BaseModel):
             register_sse_listener(cls)
 
         return super().__init_subclass__()
+
+    @classmethod
+    def __check_user_override(cls, own_user: Any) -> None:
+        # The same rule type checkers apply to the read-only `user`: a subclass may narrow it to a
+        # required user, but never widen a required user back to an optional one.
+        base = next(base for base in cls.__mro__[1:] if issubclass(base, HtmxComponent))
+        if _requires_user(base.model_fields["user"].annotation) and not _requires_user(own_user):
+            raise TypeError(
+                f"Component {FQN[cls]} declares an optional 'user', but {get_fqn(base)} requires a "
+                "logged-in user; a component cannot drop the login requirement of its base."
+            )
 
     @classmethod
     def __own_event_handlers(cls, get_parent_ones=False):
@@ -586,14 +610,21 @@ def requires_logged_user(component: type[HtmxComponent]) -> bool:
     A base component with a user model as type argument (`class AuthedComponent(HtmxComponent[User],
     public=False)`) declares that its components are meaningless without a logged-in user, and
     djhtmx enforces it: building one without a user raises `LoginRequired`, which the request paths
-    turn into a trip to the login page.  The older idiom, a field `user: Annotated[User,
+    turn into a trip to the login page.  The deprecated idiom, a field `user: Annotated[User,
     Field(exclude=True)]` in the base component, has the same effect.
 
     """
-    annotation = component.model_fields["user"].annotation
+    return _requires_user(component.model_fields["user"].annotation)
+
+
+def _requires_user(annotation: Any) -> bool:
+    """Whether a `user` annotated with `annotation` cannot be `None`."""
+    if get_origin(annotation) is Annotated:
+        annotation = get_args(annotation)[0]
     if isinstance(annotation, TypeVar):
-        # A subclass of the unparameterized `HtmxComponent` keeps the type parameter.
-        annotation = annotation.__default__
+        # A subclass that names no type argument keeps the type parameter, which pydantic validates
+        # as its default, or else as its bound (a generic intermediate base has no default).
+        annotation = annotation.__default__ if annotation.has_default() else annotation.__bound__
     if annotation is None or annotation is Any:
         return False
     elif get_origin(annotation) in (Union, types.UnionType):
@@ -693,6 +724,27 @@ def _get_own_field_hints(cls: type) -> dict[str, Any]:
         )
     else:
         return {}
+
+
+def _get_class_statement_stacklevel() -> int:
+    """Return the `stacklevel` that makes a warning raised in `__init_subclass__` name the class
+    statement, past the frames of djhtmx, pydantic and `abc` that create the class.
+
+    """
+    # `warnings.warn(skip_file_prefixes=...)` does not skip the frozen `abc` frame.
+    stacklevel = 0
+    frame: types.FrameType | None = sys._getframe(0)
+    while frame is not None and frame.f_code.co_filename.startswith(_CLASS_CREATION_FILE_PREFIXES):
+        stacklevel += 1
+        frame = frame.f_back
+    return stacklevel
+
+
+_CLASS_CREATION_FILE_PREFIXES = (
+    os.path.dirname(__file__) + os.sep,
+    os.path.dirname(inspect.getfile(BaseModel)) + os.sep,
+    abc.ABCMeta.__new__.__code__.co_filename,
+)
 
 
 def _compose[**P, A, B](f: Callable[P, A], g: Callable[[A], B]) -> Callable[P, B]:
