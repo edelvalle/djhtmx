@@ -9,10 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`HtmxComponent[User]` with pydantic 2.10**: it raised `NotImplementedError` when the class was defined.
 - **A component that subclasses a generic base without a type argument** (`class Leaf(Base)` where `class Base[V: User | None](HtmxComponent[V])`) no longer requires a logged-in user when the type variable admits `None`.
 
 ### Changed
 
+- **djhtmx requires pydantic 2.11 or later** on Python 3.13 (it was 2.10).
 - **A `user` field that makes an inherited required user optional raises `TypeError`**: `class Foo(HtmxComponent[User])` (or a subclass of a component that requires a user) cannot declare `user: Annotated[User | None, ...]`.  Narrowing an optional user to a required one is still allowed.
 
 ### Deprecated

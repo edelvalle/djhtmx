@@ -305,7 +305,7 @@ requires-dist = [
     { name = "immutables", marker = "python_full_version < '3.15'", specifier = "~=0.21" },
     { name = "logfire", extras = ["django"], marker = "extra == 'logfire'", specifier = ">=3.8.0" },
     { name = "mmh3", specifier = ">=5.1.0" },
-    { name = "pydantic", marker = "python_full_version < '3.14'", specifier = ">=2.10,<3" },
+    { name = "pydantic", marker = "python_full_version < '3.14'", specifier = ">=2.11,<3" },
     { name = "pydantic", marker = "python_full_version >= '3.14'", specifier = ">=2.13,<3" },
     { name = "redis", extras = ["hiredis"], specifier = ">=7.4.0" },
     { name = "sentry-sdk", marker = "extra == 'sentry'", specifier = ">=2.62.0,<4" },
