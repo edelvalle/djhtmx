@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import random
 from collections import defaultdict
-from collections.abc import AsyncIterable, Iterable, Iterator
+from collections.abc import AsyncIterable, Generator, Iterable
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -112,7 +112,7 @@ class Repository:
         return result
 
     @classmethod
-    def from_websocket(cls, user):
+    def from_websocket(cls, user) -> Repository:
         return cls(
             user=user,
             session=Session(cls.new_session_id()),  # TODO: take the session from the websocket url
@@ -138,7 +138,7 @@ class Repository:
 
     @staticmethod
     @contextmanager
-    def activate(locator: Repository | HttpRequest) -> Iterator[None]:
+    def activate(locator: Repository | HttpRequest) -> Generator[None]:
         """Make `locator` what `current`:meth: answers with while the block runs.
 
         Pass the repository itself when it already exists.  Pass the request when the repository is

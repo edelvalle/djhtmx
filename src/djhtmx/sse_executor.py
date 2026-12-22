@@ -21,6 +21,7 @@ import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import cast
 
 from asgiref.sync import sync_to_async
 from django.db import InterfaceError, OperationalError, connections
@@ -168,7 +169,8 @@ def _health_check_connections() -> None:
         if conn.connection is None:
             continue
         try:
-            usable = conn.is_usable()  # type: ignore
+            # django-types says `is_usable` returns None; Django returns a bool.
+            usable = cast(bool, conn.is_usable())
         except Exception:
             logger.warning("djhtmx SSE render: health check failed; closing", exc_info=True)
             metric_incr("djhtmx.sse.render.healthcheck_closes", 1)

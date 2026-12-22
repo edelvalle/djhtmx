@@ -144,7 +144,7 @@ def is_sse_enabled(component: HtmxComponent) -> bool:
 def get_sse_subscriptions(component: HtmxComponent) -> set[SSESubscription]:
     if is_sse_enabled(component):
         accepted_event_types = get_sse_event_handler_event_types(
-            component._handle_sse_events,  # type: ignore[attr-defined]
+            component._handle_sse_events,  # ty: ignore[missing-attribute]
             owner=type(component),
         )
         subscriptions = component.sse_subscriptions
@@ -458,7 +458,7 @@ def _make_stop_handler(
         _server_stopping = True
         return previous(signum, frame)
 
-    handler._djhtmx_watches_stop = True  # type: ignore[attr-defined]
+    handler._djhtmx_watches_stop = True  # ty: ignore[missing-attribute]
     return handler
 
 
@@ -656,7 +656,7 @@ def sync_get(conn: redis.Redis, key: str) -> bytes | str | None:
 
 
 async def async_get(conn: async_redis.Redis, key: str) -> bytes | str | None:
-    return await conn.get(key)  # type: ignore
+    return await conn.get(key)
 
 
 async def async_smembers_text(conn: async_redis.Redis, key: str) -> set[str]:
@@ -664,7 +664,7 @@ async def async_smembers_text(conn: async_redis.Redis, key: str) -> set[str]:
 
 
 async def async_expire(conn: async_redis.Redis, key: str, ttl: int):
-    await conn.expire(key, ttl)  # type: ignore
+    await conn.expire(key, ttl)
 
 
 logger = logging.getLogger(__name__)

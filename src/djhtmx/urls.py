@@ -222,7 +222,7 @@ urlpatterns = [
 
 
 ws_urlpatterns = [
-    re_path("ws", Consumer.as_asgi(), name="djhtmx.ws"),  # type: ignore
+    re_path("ws", Consumer.as_asgi(), name="djhtmx.ws"),
 ]
 
 __all__ = (

@@ -1,5 +1,5 @@
 from collections import UserList, defaultdict
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from copy import deepcopy
 from functools import reduce
@@ -14,8 +14,8 @@ from django.contrib.auth.models import AnonymousUser
 from django.test import Client
 from lxml import html
 from pygments import highlight
-from pygments.formatters import TerminalTrueColorFormatter
-from pygments.lexers import HtmlLexer
+from pygments.formatters.terminal256 import TerminalTrueColorFormatter
+from pygments.lexers.html import HtmlLexer
 
 from .command_processor import CommandProcessor, CommandRecorder, RecordedCommand
 from .commands import (
@@ -75,7 +75,7 @@ class Htmx:
             secure,
             headers=headers,
             # The stubs predate `query_params`, added in Django 5.1.
-            query_params=query_params,  # type: ignore[arg-type]
+            query_params=query_params,  # ty: ignore[invalid-argument-type]
             **extra,
         )
         assert 200 <= response.status_code < 300
@@ -229,7 +229,7 @@ class Htmx:
             self.navigate_to(navigate_to_url)
 
     @contextmanager
-    def assertEmits[E](self, event_class: type[E]) -> "Iterator[CapturedEvents[E]]":
+    def assertEmits[E](self, event_class: type[E]) -> "Generator[CapturedEvents[E]]":
         """Assert that at least one `event_class` event is emitted inside the block.
 
         The block receives a `CapturedEvents`:class: standing for the events of that class.  If no
@@ -258,7 +258,7 @@ class Htmx:
     def assertYields(self, command_class: None) -> AbstractContextManager[None]: ...
 
     @contextmanager
-    def assertYields[C: Command](self, command_class: type[C] | None) -> Iterator[Any]:
+    def assertYields[C: Command](self, command_class: type[C] | None) -> Generator[Any]:
         """Assert that at least one `command_class` command is yielded inside the block.
 
         Every command of that class yielded inside the block is captured::
@@ -303,7 +303,7 @@ class Htmx:
             )
 
     @contextmanager
-    def capturing(self, *command_classes: type[Command]) -> "Iterator[CapturedCommands[Command]]":
+    def capturing(self, *command_classes: type[Command]) -> "Generator[CapturedCommands[Command]]":
         """Capture the commands the handlers yield inside the block.
 
         This is the mechanism the assertions above are built on, for a test that wants to look at
@@ -533,7 +533,7 @@ class CapturedEvents[E](UserList[E]):
     # instead, which is what makes the list live -- the block is handed this object before its first
     # event exists, and `UserList` reads every operation off `data`.
     @property
-    def data(self) -> list[E]:  # type: ignore[override]
+    def data(self) -> list[E]:  # ty: ignore[incompatible-property-override]
         return [emit.event for emit in self._emits if isinstance(emit.event, self._event_class)]
 
     def get_event(self) -> E:
@@ -580,7 +580,7 @@ class CapturedCommands[C: Command](UserList[C]):
     # instead, which is what makes the list live -- the block is handed this object before its
     # first command exists, and `UserList` reads every operation off `data`.
     @property
-    def data(self) -> list[C]:  # type: ignore[override]
+    def data(self) -> list[C]:  # ty: ignore[incompatible-property-override]
         return [
             recorded.command
             for recorded in self.get_recorded()

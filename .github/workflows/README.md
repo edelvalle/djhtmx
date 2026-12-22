@@ -9,7 +9,7 @@ This directory contains GitHub Actions workflows for automated code quality chec
 
 **Jobs**:
 - **Lint & Format Check**: Verifies code formatting and linting rules using `make lint`
-- **Type Check**: Runs type checking with `make typecheck` (zuban); advisory (non-blocking) until zuban is green on the async refactor
+- **Type Check**: Runs type checking with `make typecheck` (ty)
 - **Tests & Coverage**: Runs the test suite (against a Redis service) on a Python **3.13 + 3.14** matrix and generates a coverage report using `make coverage-xml`
 
 **Requirements**: Tests will only run if linting passes.
@@ -20,7 +20,7 @@ The workflows leverage the following Makefile targets:
 
 - `make install` - Install dependencies using uv
 - `make lint` - Check formatting and linting (ruff)
-- `make typecheck` - Run type checking (zuban)
+- `make typecheck` - Run type checking (ty)
 - `make test` - Run Django tests
 - `make coverage` - Run tests with coverage reporting
 - `make coverage-html` - Generate HTML coverage report

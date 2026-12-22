@@ -263,7 +263,7 @@ def normalize_pk(model: type[models.Model], value: object) -> object:
             case models.CompositePrimaryKey(fields=fields):
                 return tuple(
                     # The stubs type a part as any `get_field` result; a pk part is always a Field.
-                    field.to_python(part)  # type: ignore[union-attr]
+                    field.to_python(part)  # ty: ignore[missing-union-attribute]
                     for field, part in zip(fields, pk_field.to_python(value), strict=True)
                 )
             case models.Field():
@@ -311,7 +311,8 @@ def _Model[M: models.Model](
     annotated_type = base_type | None if allow_none else base_type
 
     return Annotated[
-        annotated_type,
+        # A type built at run time: pydantic reads it, no type checker can.
+        annotated_type,  # ty: ignore[invalid-type-form]
         # `BeforeValidator`, not `PlainValidator`: a plain validator *replaces* the core schema, so
         # pydantic's own `is_instance_of(annotated_type)` check never runs and the annotation stops
         # meaning anything at runtime -- a non-optional field would happily hold the `None` this
@@ -326,9 +327,10 @@ def _Model[M: models.Model](
 
 
 def _QuerySet(qs: type[models.QuerySet]):
-    [model] = [m for m in apps.get_models() if isinstance(m.objects.all(), qs)]  # type: ignore
+    [model] = [m for m in apps.get_models() if isinstance(m.objects.all(), qs)]
     return Annotated[
-        qs,
+        # A type built at run time: pydantic reads it, no type checker can.
+        qs,  # ty: ignore[invalid-type-form]
         PlainValidator(lambda v: v if isinstance(v, qs) else model.objects.filter(pk__in=v)),
         PlainSerializer(
             func=lambda v: (
@@ -348,10 +350,10 @@ def annotate_model(annotation, *, model_config: ModelConfig | None = None):
         return _QuerySet(annotation)
     elif is_typeddict(annotation):
         return TypedDict(
-            annotation.__name__,  # type: ignore
-            {
-                k: annotate_model(v)  # type: ignore
-                for k, v in get_type_hints(annotation).items()
+            annotation.__name__,
+            # The fields are known only at run time, so they cannot be a dict literal.
+            {  # ty: ignore[invalid-argument-type]
+                k: annotate_model(v) for k, v in get_type_hints(annotation).items()
             },
         )
     elif type_ := get_origin(annotation):
@@ -361,7 +363,7 @@ def annotate_model(annotation, *, model_config: ModelConfig | None = None):
             case ():
                 return type_
             case (param,):
-                return type_[annotate_model(param)]  # type: ignore
+                return type_[annotate_model(param)]
             case params:
                 # Check for ModelConfig in params (for Annotated types)
                 param_model_config = next(
@@ -385,12 +387,12 @@ def annotate_model(annotation, *, model_config: ModelConfig | None = None):
                         if p is not types.NoneType and not issubclass_safe(p, models.Model)
                     ]
                     if extra_params:
-                        return type_[annotated_model, *extra_params]  # type: ignore
+                        return type_[annotated_model, *extra_params]
                     return annotated_model
                 else:
                     return type_[
                         *(annotate_model(p, model_config=effective_model_config) for p in params)
-                    ]  # type: ignore
+                    ]
     else:
         return annotation
 
@@ -444,7 +446,7 @@ def get_related_fields(model):
                 and (relation_name := field.related_query_name())
                 and relation_name != "+"
             ):
-                rel_meta = field.related_model._meta  # type: ignore
+                rel_meta = field.related_model._meta
                 fields.append(
                     ModelRelatedField(
                         name=field.attname,
@@ -542,7 +544,7 @@ def _substitute_typevars(annotation, typevar_map: dict[TypeVar, type]):
     new_args = tuple(_substitute_typevars(a, typevar_map) for a in args)
     if new_args == args:
         return annotation
-    return origin[new_args] if len(new_args) > 1 else origin[new_args[0]]  # type: ignore
+    return origin[new_args] if len(new_args) > 1 else origin[new_args[0]]
 
 
 def _extract_event_types(annotation) -> set[type]:

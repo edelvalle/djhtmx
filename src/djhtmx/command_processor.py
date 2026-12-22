@@ -14,7 +14,7 @@ here.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Generator, Iterable, Iterator
+from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -294,7 +294,7 @@ class CommandProcessor:
 
     @classmethod
     @contextmanager
-    def _install_recorder(cls) -> Iterator[CommandRecorder]:
+    def _install_recorder(cls) -> Generator[CommandRecorder]:
         """Record the commands handlers yield while the block runs.
 
         The recorder lives in a `ContextVar`, so it also reaches the handlers that run on another

@@ -1,7 +1,8 @@
 import logging
 from collections.abc import Awaitable, Callable
+from inspect import iscoroutinefunction
 
-from asgiref.sync import iscoroutinefunction, sync_to_async
+from asgiref.sync import sync_to_async
 from django.http import HttpRequest, HttpResponse
 
 from .exceptions import LoginRequired
@@ -41,7 +42,7 @@ def middleware(
 
     else:
         # Sync version
-        def middleware(request: HttpRequest) -> HttpResponse:  # type: ignore
+        def middleware(request: HttpRequest) -> HttpResponse:
             with Repository.activate(request):
                 response = get_response(request)
             if repo := getattr(request, "htmx_repo", None):
@@ -51,7 +52,7 @@ def middleware(
 
     # Django looks the hook up on the middleware *instance*, which for a function middleware is the
     # closure itself, and adapts it to its always-synchronous exception stack.
-    middleware.process_exception = process_exception  # type: ignore[attr-defined]
+    middleware.process_exception = process_exception  # ty: ignore[invalid-assignment]
     return middleware
 
 
