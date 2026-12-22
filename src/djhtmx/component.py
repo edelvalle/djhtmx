@@ -20,6 +20,7 @@ from typing import (
     Any,
     ClassVar,
     Literal,
+    TypeVar,
     Union,
     cast,
     get_args,
@@ -54,7 +55,15 @@ except NameError:
     from immutables import Map as frozendict
 
 if TYPE_CHECKING:
+    from django.contrib.auth.models import AbstractBaseUser
+
     from .sse import SSESubscription
+
+    type _DefaultUser = AbstractBaseUser | None
+else:
+    # At run time a component without a user type accepts any value (`_apply_user_protocol` turns
+    # an anonymous user into `None`), and any type argument is accepted.
+    _DefaultUser = Any
 
 __all__ = (
     "ComponentNotFound",
@@ -163,7 +172,7 @@ class _PerClass[T]:
             return value
 
 
-class HtmxComponent(BaseModel):
+class HtmxComponent[U: _DefaultUser = _DefaultUser](BaseModel):
     _template_name: str = ...  # type: ignore
     _template_name_lazy: str = settings.DEFAULT_LAZY_TEMPLATE
 
@@ -376,12 +385,16 @@ class HtmxComponent(BaseModel):
     # State
     id: Annotated[str, Field(default_factory=generate_id)]
 
-    user: Annotated[Any | None, Field(exclude=True)]
-    session_id: Annotated[str | None, Field(default=None, exclude=True)] = None
+    # The user is never part of the state: each request gives it again.  `HtmxComponent[User]`
+    # declares a component that needs a logged-in user (see `requires_logged_user`).
     if TYPE_CHECKING:
-        from django.contrib.auth.models import AbstractBaseUser
+        # Read-only for type checkers, so that `HtmxComponent[User]` is an `HtmxComponent`.
+        @property
+        def user(self) -> U: ...
 
-        user: Annotated[AbstractBaseUser | None, Field(exclude=True)]
+    else:
+        user: Annotated[U, Field(exclude=True)]
+    session_id: Annotated[str | None, Field(default=None, exclude=True)] = None
 
     hx_name: str
     lazy: bool = False
@@ -400,7 +413,8 @@ class HtmxComponent(BaseModel):
         elif requires_logged_user(type(self)):
             raise LoginRequired(get_fqn(type(self)))
         else:
-            self.user = None
+            # `user` is read-only only for type checkers (see its declaration).
+            self.user = None  # ty: ignore[invalid-assignment]
             return self
 
     def __repr__(self) -> str:
@@ -569,13 +583,17 @@ def is_usable_user(user: Any) -> bool:
 def requires_logged_user(component: type[HtmxComponent]) -> bool:
     """Whether `component` declares a `user` that cannot be `None`.
 
-    Annotating the field with a user model instead (the `user: Annotated[User, Field(exclude=True)]`
-    base-component idiom) declares that the component is meaningless without a logged-in user, and
-    djhtmx enforces it: building it without one raises `LoginRequired`, which the request paths turn
-    into a trip to the login page.  Nothing else needs to be written; the annotation *is* the guard.
+    A base component with a user model as type argument (`class AuthedComponent(HtmxComponent[User],
+    public=False)`) declares that its components are meaningless without a logged-in user, and
+    djhtmx enforces it: building one without a user raises `LoginRequired`, which the request paths
+    turn into a trip to the login page.  The older idiom, a field `user: Annotated[User,
+    Field(exclude=True)]` in the base component, has the same effect.
 
     """
     annotation = component.model_fields["user"].annotation
+    if isinstance(annotation, TypeVar):
+        # A subclass of the unparameterized `HtmxComponent` keeps the type parameter.
+        annotation = annotation.__default__
     if annotation is None or annotation is Any:
         return False
     elif get_origin(annotation) in (Union, types.UnionType):
