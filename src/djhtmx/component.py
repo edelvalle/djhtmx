@@ -592,8 +592,9 @@ def requires_logged_user(component: type[HtmxComponent]) -> bool:
     """
     annotation = component.model_fields["user"].annotation
     if isinstance(annotation, TypeVar):
-        # A subclass of the unparameterized `HtmxComponent` keeps the type parameter.
-        annotation = annotation.__default__
+        # A subclass that names no type argument keeps the type parameter, which pydantic validates
+        # as its default, or else as its bound (a generic intermediate base has no default).
+        annotation = annotation.__default__ if annotation.has_default() else annotation.__bound__
     if annotation is None or annotation is Any:
         return False
     elif get_origin(annotation) in (Union, types.UnionType):
