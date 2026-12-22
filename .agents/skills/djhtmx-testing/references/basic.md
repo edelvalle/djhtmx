@@ -51,7 +51,7 @@ client.force_login(UserFactory.create(is_staff=True))
 self.htmx = Htmx(client)
 ```
 
-The user that reaches the components is the one the page rendered with, so a test that forgets this drives an anonymous page: components annotated `user: User | None` get `None`, and the ones that require a login are never built at all.
+The user that reaches the components is the one the page rendered with, so a test that forgets this drives an anonymous page: components declared `HtmxComponent[User | None]` get `None`, and the ones that require a login are never built at all.
 
 A component that requires a login answers an anonymous visitor with a redirect to the login page, not with a 500.  Test that with the plain Django client and `assertRedirects`, not through `Htmx`: `navigate_to` follows the redirect and then finds no djhtmx session on the login page, which fails with a confusing assertion instead of the one you meant.
 

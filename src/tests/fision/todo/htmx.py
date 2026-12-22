@@ -251,17 +251,16 @@ class TodoFilter(HtmxComponent):
         yield Emit(FilterChanged(self.query))
 
 
-class LoggedUserCounter(HtmxComponent):
+class LoggedUserCounter(HtmxComponent[User]):
     """A component that cannot exist without a logged-in user.
 
-    The non-optional `user` annotation is the whole declaration: djhtmx refuses to build it for an
-    anonymous request and sends the visitor to the login page instead.
+    The `User` type argument is the whole declaration: djhtmx refuses to build it for an anonymous
+    request and sends the visitor to the login page instead.
 
     """
 
     _template_name = "todo/LoggedUserCounter.html"
 
-    user: Annotated[User, Field(exclude=True)]
     counter: int = 0
 
     def inc(self, amount: int = 1):
